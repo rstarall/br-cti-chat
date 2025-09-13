@@ -21,7 +21,7 @@ export default function KGPage() {
         fetchGraphNodes,
         searchNode,
         checkDatabaseStatus,
-        addEntitiesByJsonl,
+        addEntitiesByFile,
         indexNodes
     } = useKGStore();
 
@@ -127,43 +127,44 @@ export default function KGPage() {
         name: 'file',
         multiple: false,
         fileList: fileList,
-        action: '/data/upload',
-        onChange: handleFileUpload,
-        beforeUpload: (file: File) => {
-            // 检查文件类型
-            if (!file.name.endsWith('.jsonl')) {
-                message.error('只支持上传JSONL文件!');
-                return false;
-            }
-
-            // 检查文件大小
+        // 改为手动上传，不使用内置action
+        action: undefined,
+        beforeUpload: (file: any) => {
+            // 仅校验与拦截自动上传
             const isLt10M = file.size / 1024 / 1024 < 10;
             if (!isLt10M) {
                 message.error('文件必须小于10MB!');
-                return false;
+                return Upload.LIST_IGNORE;
             }
-
-            return true;
+            setFileList([file]);
+            return false; // 阻止 antd 自动上传
         },
-    };
+        onRemove: () => {
+            setFileList([]);
+        },
+        onChange: handleFileUpload,
+    } as any;
 
     const handleUpload = async () => {
-        const uploadedFiles = fileList.filter(file => file.status === 'done');
-        if (uploadedFiles.length === 0) {
-            message.warning('请先上传文件');
+        if (!fileList.length) {
+            message.warning('请先选择文件');
             return;
         }
+
+        const rawFile: File = fileList[0].originFileObj || fileList[0];
 
         setProcessing(true);
 
         try {
-            const filePath = uploadedFiles[0].response.file_path;
             message.loading('正在添加实体到图数据库...');
 
-            const result = await addEntitiesByJsonl(filePath);
+            const result = await addEntitiesByFile(rawFile, {
+                // 不显式指定 language，交由前端自动检测
+                kgdbName: 'neo4j'
+            });
 
             if (result.success) {
-                message.success(result.message);
+                message.success(result.message || '添加成功');
                 setIsUploadModalVisible(false);
                 setFileList([]);
 
@@ -334,7 +335,7 @@ export default function KGPage() {
                 }}
                 okText="添加到图数据库"
                 cancelText="取消"
-                okButtonProps={{ disabled: fileList.filter(f => f.status === 'done').length === 0 }}
+                okButtonProps={{ disabled: fileList.length === 0 }}
                 confirmLoading={processing}
                 width={600}
             >

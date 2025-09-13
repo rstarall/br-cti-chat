@@ -55,7 +55,7 @@ type KnowledgeState = {
     clearPendingFiles: (databaseId: string) => void;
 };
 
-const API_BASE_URL = 'http://localhost:8000';
+// const API_BASE_URL = 'http://localhost:8000';
 
 export const useKnowledgeStore = create<KnowledgeState>()(
     persist(
@@ -69,7 +69,7 @@ export const useKnowledgeStore = create<KnowledgeState>()(
                 try {
                     console.log('开始获取知识库列表');
 
-                    const response = await fetch(`${API_BASE_URL}/data/`, {
+                    const response = await fetch(`http://localhost:8000/data/`, {
                         method: 'GET',
                         credentials: 'include'
                     });
@@ -97,7 +97,7 @@ export const useKnowledgeStore = create<KnowledgeState>()(
 
             createDatabase: async (name, description) => {
                 try {
-                    const response = await fetch(`${API_BASE_URL}/data/`, {
+                    const response = await fetch(`http://localhost:8000/data/`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json'
@@ -129,7 +129,7 @@ export const useKnowledgeStore = create<KnowledgeState>()(
                     }
 
                     // 使用查询参数传递db_id进行删除
-                    const response = await fetch(`${API_BASE_URL}/data/?db_id=${database.db_id}`, {
+                    const response = await fetch(`http://localhost:8000/data/?db_id=${database.db_id}`, {
                         method: 'DELETE',
                         credentials: 'include'
                     });
@@ -166,7 +166,7 @@ export const useKnowledgeStore = create<KnowledgeState>()(
                     console.log('开始获取知识库文件列表:', { databaseId });
 
                     // 使用新的专门的文件列表API
-                    const url = `${API_BASE_URL}/data/files?db_id=${databaseId}`;
+                    const url = `http://localhost:8000/data/files?db_id=${databaseId}`;
                     console.log('请求URL:', url);
 
                     const response = await fetch(url, {
@@ -261,7 +261,7 @@ export const useKnowledgeStore = create<KnowledgeState>()(
                     formData.append('file', file);
 
                     // 现在databaseId实际上就是db_id，直接使用
-                    const uploadResponse = await fetch(`${API_BASE_URL}/data/upload?db_id=${databaseId}`, {
+                    const uploadResponse = await fetch(`http://localhost:8000/data/upload?db_id=${databaseId}`, {
                         method: 'POST',
                         credentials: 'include',
                         body: formData
@@ -298,8 +298,8 @@ export const useKnowledgeStore = create<KnowledgeState>()(
                     // 步骤1: 文件已经通过 /data/upload 上传完成，filePaths 包含文件路径
 
                     // 步骤2: 调用 /data/file-to-chunk 进行文件分块
-                   // console.log('步骤2: 调用 file-to-chunk 进行分块处理');
-                    const chunkResponse = await fetch(`${API_BASE_URL}/data/file-to-chunk`, {
+                    // console.log('步骤2: 调用 file-to-chunk 进行分块处理');
+                    const chunkResponse = await fetch(`http://localhost:8000/data/file-to-chunk`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json'
@@ -325,7 +325,7 @@ export const useKnowledgeStore = create<KnowledgeState>()(
 
                     // 步骤3: 调用 /data/add-by-chunks 将分块添加到数据库
                     //console.log('步骤3: 调用 add-by-chunks 添加到数据库');
-                    const addResponse = await fetch(`${API_BASE_URL}/data/add-by-chunks`, {
+                    const addResponse = await fetch(`http://localhost:8000/data/add-by-chunks`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json'
@@ -381,7 +381,7 @@ export const useKnowledgeStore = create<KnowledgeState>()(
                     console.log('删除文件:', { databaseId, fileId });
 
                     // 使用新的专门的文件删除API
-                    const response = await fetch(`${API_BASE_URL}/data/file`, {
+                    const response = await fetch(`http://localhost:8000/data/file`, {
                         method: 'DELETE',
                         headers: {
                             'Content-Type': 'application/json'
@@ -424,7 +424,7 @@ export const useKnowledgeStore = create<KnowledgeState>()(
             queryTest: async (databaseId, query) => {
                 try {
                     // 现在databaseId实际上就是db_id，直接使用
-                    const response = await fetch(`${API_BASE_URL}/data/query-test`, {
+                    const response = await fetch(`http://localhost:8000/data/query-test`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json'

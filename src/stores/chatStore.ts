@@ -73,7 +73,8 @@ const useStore = create<ChatState>()(
         history_round: 5,
         system_prompt: '',
         model_provider: '',
-        model_name: ''
+        model_name: '',
+        show_retrieval_info:true
       },
       currentModel: '',
       availableModels: {},

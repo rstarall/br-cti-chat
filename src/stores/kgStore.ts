@@ -51,8 +51,15 @@ interface KGStore {
     // 检查数据库运行状态
     checkDatabaseStatus: () => Promise<void>;
 
-    // 通过JSONL文件添加实体
-    addEntitiesByJsonl: (filePath: string) => Promise<{ success: boolean; message: string }>;
+    // 通过上传文件添加实体（表单上传到后端处理）
+    addEntitiesByFile: (
+        file: File,
+        options?: {
+            language?: string;
+            entityTypes?: string | string[];
+            kgdbName?: string;
+        }
+    ) => Promise<{ success: boolean; message: string; entities_count?: number; relationships_count?: number }>;
 
     // 为未索引节点添加索引
     indexNodes: () => Promise<{ success: boolean; message: string }>;
@@ -74,7 +81,7 @@ export const useKGStore = create<KGStore>((set, get) => ({
         set({ isLoading: true, error: null });
         try {
             console.log('开始获取图谱信息');
-            const response = await fetch(`${API_BASE_URL}/data/graph`, {
+            const response = await fetch(`${API_BASE_URL}/graph/info`, {
                 method: 'GET',
                 credentials: 'include'
             });
@@ -116,7 +123,7 @@ export const useKGStore = create<KGStore>((set, get) => ({
         set({ isLoading: true, error: null });
         try {
             console.log(`开始获取${num}个图谱节点`);
-            const response = await fetch(`${API_BASE_URL}/data/graph/nodes?kgdb_name=neo4j&num=${num}`, {
+            const response = await fetch(`${API_BASE_URL}/graph/nodes?kgdb_name=neo4j&num=${num}`, {
                 method: 'GET',
                 credentials: 'include'
             });
@@ -204,7 +211,7 @@ export const useKGStore = create<KGStore>((set, get) => ({
         set({ searchLoading: true, error: null });
         try {
             console.log(`开始搜索实体: ${entityName}`);
-            const response = await fetch(`${API_BASE_URL}/data/graph/node?entity_name=${encodeURIComponent(entityName)}`, {
+            const response = await fetch(`${API_BASE_URL}/graph/node?entity_name=${encodeURIComponent(entityName)}`, {
                 method: 'GET',
                 credentials: 'include'
             });
@@ -284,7 +291,7 @@ export const useKGStore = create<KGStore>((set, get) => ({
     checkDatabaseStatus: async () => {
         try {
             console.log('检查数据库状态');
-            const response = await fetch(`${API_BASE_URL}/data/graph`, {
+            const response = await fetch(`${API_BASE_URL}/graph/indexer-status`, {
                 method: 'GET',
                 credentials: 'include'
             });
@@ -305,24 +312,48 @@ export const useKGStore = create<KGStore>((set, get) => ({
         }
     },
 
-    addEntitiesByJsonl: async (filePath: string) => {
+    addEntitiesByFile: async (
+        file: File,
+        options?: { language?: string; entityTypes?: string | string[]; kgdbName?: string }
+    ) => {
         set({ isLoading: true, error: null });
         try {
-            console.log('开始通过JSONL添加实体:', filePath);
+            console.log('开始通过文件上传添加实体:', file?.name);
 
-            const response = await fetch(`${API_BASE_URL}/data/graph/add-by-jsonl`, {
+            const formData = new FormData();
+            formData.append('file', file);
+            // 自动语言检测：如果未显式传入 language，则读取文件前段进行简单判断
+            let langToUse = options?.language;
+            if (!langToUse) {
+                try {
+                    const sampleText = await file.slice(0, 20000).text();
+                    const hasCJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]/.test(sampleText);
+                    langToUse = hasCJK ? 'chinese' : 'english';
+                } catch (e) {
+                    // 回退为 chinese，以与原先默认保持一致
+                    langToUse = 'chinese';
+                }
+            }
+            formData.append('language', langToUse);
+            const entityTypes = options?.entityTypes;
+            if (entityTypes !== undefined) {
+                const toSend = Array.isArray(entityTypes) ? JSON.stringify(entityTypes) : entityTypes;
+                formData.append('entity_types', toSend);
+            }
+            formData.append('kgdb_name', options?.kgdbName ?? 'neo4j');
+
+            const response = await fetch(`${API_BASE_URL}/graph/extract-entities-from-file`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    file_path: filePath
-                }),
+                body: formData
             });
 
             if (!response.ok) {
-                const errorData = await response.json();
-                throw new Error(errorData.message || `添加实体失败: ${response.status}`);
+                let message = `添加实体失败: ${response.status}`;
+                try {
+                    const errorData = await response.json();
+                    message = errorData.message || message;
+                } catch { }
+                throw new Error(message);
             }
 
             const data = await response.json();
@@ -331,7 +362,9 @@ export const useKGStore = create<KGStore>((set, get) => ({
             set({ isLoading: false });
             return {
                 success: data.status === 'success',
-                message: data.message
+                message: data.message,
+                entities_count: data.entities_count,
+                relationships_count: data.relationships_count
             };
         } catch (error: any) {
             console.error('添加实体错误:', error);
@@ -351,7 +384,7 @@ export const useKGStore = create<KGStore>((set, get) => ({
         try {
             console.log('开始为节点添加索引');
 
-            const response = await fetch(`${API_BASE_URL}/data/graph/index-nodes`, {
+            const response = await fetch(`${API_BASE_URL}/graph/index-nodes`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
